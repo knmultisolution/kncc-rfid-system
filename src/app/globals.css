@@ -14,16 +14,37 @@ html.dark {
 }
 
 body {
-  @apply bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100;
+  @apply bg-slate-50 text-slate-900 antialiased dark:bg-slate-950 dark:text-slate-100;
+  background-image: radial-gradient(ellipse at top right, rgb(250 204 21 / 0.045), transparent 34%);
+}
+
+::selection { background: rgb(245 184 52 / 0.25); }
+
+@media (hover: hover) {
+  tbody tr { transition: background-color 150ms ease; }
+  tbody tr:hover { background-color: rgb(248 250 252 / 0.8); }
+  html.dark tbody tr:hover { background-color: rgb(30 41 59 / 0.42); }
+}
+
+@keyframes kncc-fade-up {
+  from { opacity: 0; transform: translateY(7px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.page-enter { animation: kncc-fade-up 260ms ease-out both; }
+
+.theme-transition, .theme-transition * {
+  transition: background-color 180ms ease, border-color 180ms ease, color 180ms ease, box-shadow 180ms ease;
 }
 
 @layer components {
   .card {
-    @apply rounded-xl border border-slate-200 bg-white shadow-card dark:border-slate-800 dark:bg-slate-900;
+    @apply rounded-2xl border border-slate-200/90 bg-white shadow-card transition-all duration-200 dark:border-slate-800 dark:bg-slate-900;
   }
+  .card-hover { @apply hover:-translate-y-0.5 hover:shadow-card-hover; }
 
   .btn {
-    @apply inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50;
+    @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition-all duration-200 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50;
   }
   .btn-primary {
     @apply btn bg-brand-600 text-white hover:bg-brand-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600;
@@ -39,7 +60,7 @@ body {
   }
 
   .input {
-    @apply w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:focus:ring-brand-900;
+    @apply w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 shadow-sm transition focus:border-brand-500 focus:outline-none focus:ring-4 focus:ring-brand-100/70 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:focus:ring-brand-900/50;
   }
 
   .label {
@@ -66,4 +87,8 @@ body {
   thead { display: table-header-group; }
   tr { page-break-inside: avoid; }
   th, td { border-bottom: 1px solid #e2e8f0 !important; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important; transition-duration: 0.01ms !important; }
 }

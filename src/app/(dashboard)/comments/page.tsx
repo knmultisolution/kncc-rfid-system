@@ -9,9 +9,11 @@ import { MessageSquare, Plus, Loader2, Search, Trash2 } from "lucide-react";
 import toast from "react-hot-toast";
 import type { Comment, Student, Profile } from "@/types";
 import { formatDateTime, initials } from "@/lib/utils";
+import { useRolePermission } from "@/lib/use-role-permission";
 
 export default function CommentsPage() {
   const supabase = createClient();
+  const { allowed: canAddComments } = useRolePermission("comments.add");
   const [me, setMe] = useState<Profile | null>(null);
   const [comments, setComments] = useState<Comment[]>([]);
   const [students, setStudents] = useState<Student[]>([]);
@@ -93,11 +95,11 @@ export default function CommentsPage() {
       <PageHeader
         title="Comments"
         description="Add attendance-related remarks or notes about a student, visible to staff who can view that student."
-        action={
+        action={canAddComments ? (
           <button className="btn-primary" onClick={() => setModalOpen(true)} disabled={!students.length}>
             <Plus className="h-4 w-4" /> Add Comment
           </button>
-        }
+        ) : undefined}
       />
 
       <div className="relative mb-4">
@@ -140,7 +142,7 @@ export default function CommentsPage() {
         </div>
       )}
 
-      <Modal open={modalOpen} onClose={() => setModalOpen(false)} title="Add Comment">
+      {canAddComments && <Modal open={modalOpen} onClose={() => setModalOpen(false)} title="Add Comment">
         <form onSubmit={handleSave} className="space-y-4">
           <div>
             <label className="label">Student</label>
@@ -160,7 +162,7 @@ export default function CommentsPage() {
             </button>
           </div>
         </form>
-      </Modal>
+      </Modal>}
 
       <Modal open={!!deleteTarget} onClose={() => setDeleteTarget(null)} title="Delete comment">
         <p className="text-sm text-slate-600 dark:text-slate-300">Are you sure you want to remove this comment? This cannot be undone.</p>

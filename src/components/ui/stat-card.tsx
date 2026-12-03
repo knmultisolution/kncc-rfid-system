@@ -23,7 +23,7 @@ export function StatCard({
   };
 
   return (
-    <div className="card flex items-center gap-4 p-4">
+    <div className="card card-hover flex items-center gap-4 p-4">
       <div className={cn("flex h-11 w-11 shrink-0 items-center justify-center rounded-lg", toneClasses[tone])}>
         <Icon className="h-5 w-5" />
       </div>

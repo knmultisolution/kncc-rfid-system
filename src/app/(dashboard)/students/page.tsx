@@ -7,7 +7,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { Modal } from "@/components/ui/modal";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Badge, statusTone } from "@/components/ui/badge";
-import { Users, Plus, Pencil, Trash2, Loader2, Search, Upload, Download, CreditCard, ScanLine, Unplug, Eye, FileSpreadsheet } from "lucide-react";
+import { Users, Plus, Pencil, Archive, Loader2, Search, Upload, Download, CreditCard, ScanLine, Unplug, Eye, FileSpreadsheet } from "lucide-react";
 import toast from "react-hot-toast";
 import Link from "next/link";
 import type { Student, SchoolClass, Profile } from "@/types";
@@ -252,6 +252,7 @@ export default function StudentsPage() {
       full_name: form.full_name.trim(),
       class_id: form.class_id || null,
       status: form.status,
+      ...(form.status === "active" ? { archived_at: null, archived_by: null, archive_reason: null } : {}),
     };
 
     if (!editing && normalizedUid) {
@@ -484,15 +485,20 @@ export default function StudentsPage() {
   }
 
   async function handleDelete() {
-    if (!deleteTarget) return;
+    if (!deleteTarget || !profile?.id) return;
     setDeleting(true);
-    const { error } = await supabase.from("students").delete().eq("id", deleteTarget.id);
+    const { error } = await supabase.from("students").update({
+      status: "inactive",
+      archived_at: new Date().toISOString(),
+      archived_by: profile.id,
+      archive_reason: "Archived by an approved Super Admin.",
+    }).eq("id", deleteTarget.id);
     setDeleting(false);
     if (error) {
       toast.error(error.message);
       return;
     }
-    toast.success("Student removed");
+    toast.success("Student archived. Attendance and RFID history have been preserved.");
     setDeleteTarget(null);
     load();
   }
@@ -627,7 +633,7 @@ export default function StudentsPage() {
                     <td className="px-4 py-3 text-right">
                       <button title="View student details" onClick={() => openView(s)} className="mr-1 rounded p-1.5 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"><Eye className="h-4 w-4" /></button>
                       {isSuperAdmin && <><button title="Edit student" onClick={() => openEdit(s)} className="mr-1 rounded p-1.5 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"><Pencil className="h-4 w-4" /></button>
-                      <button title="Delete student" onClick={() => setDeleteTarget(s)} className="rounded p-1.5 text-red-500 hover:bg-red-50 dark:hover:bg-red-950"><Trash2 className="h-4 w-4" /></button></>}
+                      <button title="Archive student" onClick={() => setDeleteTarget(s)} className="rounded p-1.5 text-amber-600 hover:bg-amber-50 dark:hover:bg-amber-950"><Archive className="h-4 w-4" /></button></>}
                     </td>
                   </tr>
                 );
@@ -760,9 +766,9 @@ export default function StudentsPage() {
         open={!!deleteTarget}
         onClose={() => setDeleteTarget(null)}
         onConfirm={handleDelete}
-        title="Delete student"
-        description={`Are you sure you want to remove "${deleteTarget?.full_name}"? Their attendance history and RFID card link will also be removed.`}
-        confirmLabel="Delete"
+        title="Archive student"
+        description={`Archive "${deleteTarget?.full_name}"? The student will no longer be included in active attendance, but all attendance, comments and RFID scan history will be preserved.`}
+        confirmLabel="Archive student"
         loading={deleting}
       />
     </div>

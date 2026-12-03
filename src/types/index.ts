@@ -84,6 +84,9 @@ export interface RfidCard {
   first_signal_captured_at?: string | null;
   last_signal_verified_at?: string | null;
   signal_verify_count?: number;
+  archived_at?: string | null;
+  archived_by?: string | null;
+  archive_reason?: string | null;
   created_by: string | null;
   created_at: string;
   updated_at: string;
@@ -119,6 +122,7 @@ export interface AttendanceRecord {
   scan_event_id?: string | null;
   sync_status: SyncStatus;
   is_manual_edit: boolean;
+  absence_generated?: boolean;
   edited_by: string | null;
   edit_reason: string | null;
   created_at: string;
