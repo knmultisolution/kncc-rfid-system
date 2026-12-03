@@ -106,7 +106,7 @@ export function RolePermissionEditor() {
   }
 
   if (loading) {
-    return <div className="card mb-6 flex items-center justify-center gap-3 p-8 text-sm text-slate-500"><Loader2 className="h-5 w-5 animate-spin text-brand-600" /> Loading role permissions…</div>;
+    return <div className="card mb-6 flex items-center justify-center gap-3 p-8 text-sm text-slate-500"><Loader2 className="h-5 w-5 animate-spin text-brand-600" /> Loading role permissionsâ€¦</div>;
   }
 
   return (
@@ -156,7 +156,7 @@ export function RolePermissionEditor() {
                       <p className="mt-0.5 max-w-sm text-xs text-slate-400">{permission.description}</p>
                     </td>
                     {ROLE_OPTIONS.map((role) => {
-                      const locked = role.value === "super_admin" || (permission.superAdminOnly && role.value !== "super_admin");
+                      const locked = role.value === "super_admin" || permission.superAdminOnly === true;
                       const enabled = role.value === "super_admin" ? true : matrix[role.value][permission.key];
                       return (
                         <td key={`${permission.key}-${role.value}`} className="px-4 py-3 text-center">
