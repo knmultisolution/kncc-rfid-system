@@ -1,0 +1,8 @@
+{
+  "crons": [
+    {
+      "path": "/api/cron/generate-absences",
+      "schedule": "5 3 * * *"
+    }
+  ]
+}

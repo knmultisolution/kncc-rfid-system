@@ -219,7 +219,7 @@ create table if not exists public.school_settings (
   id integer primary key default 1,
   school_name text not null default 'KN/Kilinochchi Central College',
   school_start_time time not null default '07:30',
-  late_after_time time not null default '07:45',
+  late_after_time time not null default '08:30',
   school_end_time time not null default '13:30',
   entry_exit_cutover_time time not null default '11:00',
   duplicate_scan_window_seconds integer not null default 60,

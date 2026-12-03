@@ -47,11 +47,9 @@ export async function POST(req: NextRequest) {
   if (!uid) return NextResponse.json({ error: "rfid_uid is required." }, { status: 400 });
   if (!isValidUid(uid)) return NextResponse.json({ result: "invalid_format", rfid_uid: uid, message: "Invalid RFID UID format." }, { status: 400 });
 
-  let scannedAt = new Date().toISOString();
-  if (typeof record?.scanned_at === "string") {
-    const parsed = new Date(record.scanned_at);
-    if (!Number.isNaN(parsed.getTime())) scannedAt = parsed.toISOString();
-  }
+  // The API server is the authoritative clock. Ignore device-supplied timestamps
+  // so a misconfigured ESP32 clock cannot shift attendance dates or the 08:30 rule.
+  const scannedAt = new Date().toISOString();
 
   const supabase = createServiceClient();
   const { data: device, error: deviceError } = await supabase
@@ -102,7 +100,7 @@ export async function POST(req: NextRequest) {
   }
 
   const queueUpdate = {
-    sync_status: result.result === "card_invalid" || result.result === "signal_mismatch" ? "failed" : "synced",
+    sync_status: result.result === "card_invalid" || result.result === "student_inactive" || result.result === "signal_mismatch" ? "failed" : "synced",
     verification_status: result.result === "ok"
       ? (result.signal_action === "enrolled" ? "signal_enrolled" : "verified")
       : result.result,

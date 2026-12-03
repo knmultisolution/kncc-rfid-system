@@ -22,7 +22,11 @@ import {
 export default async function DashboardPage() {
   const profile = await requireApprovedProfile();
   const supabase = createClient();
-  const today = new Date().toISOString().slice(0, 10);
+  const todayParts = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Colombo", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(new Date());
+  const todayValue = (type: string) => todayParts.find((part) => part.type === type)?.value ?? "";
+  const today = `${todayValue("year")}-${todayValue("month")}-${todayValue("day")}`;
+  const [todayYear, todayMonth, todayDay] = today.split("-").map(Number);
+  const tomorrow = new Date(Date.UTC(todayYear, todayMonth - 1, todayDay + 1)).toISOString().slice(0, 10);
 
   const [
     { count: totalStudents },
@@ -34,13 +38,13 @@ export default async function DashboardPage() {
     { count: invalidScanCount },
     { data: latestScan },
   ] = await Promise.all([
-    supabase.from("students").select("*", { count: "exact", head: true }).eq("status", "active"),
-    supabase.from("attendance_records").select("status, attendance_type, student_id").eq("attendance_date", today),
+    supabase.from("students").select("*", { count: "exact", head: true }).eq("status", "active").is("archived_at", null).or(`registration_date.is.null,registration_date.lte.${today}`),
+    supabase.from("attendance_records").select("status, attendance_type, student_id, absence_generated").eq("attendance_date", today),
     supabase.from("attendance_devices").select("*", { count: "exact", head: true }),
     supabase.from("attendance_devices").select("*"),
     supabase.from("attendance_sync_queue").select("*", { count: "exact", head: true }).eq("sync_status", "pending"),
-    supabase.from("attendance_scan_events").select("*", { count: "exact", head: true }).gte("scanned_at", `${today}T00:00:00+05:30`).lt("scanned_at", `${today}T23:59:59+05:30`),
-    supabase.from("attendance_scan_events").select("*", { count: "exact", head: true }).gte("scanned_at", `${today}T00:00:00+05:30`).lt("scanned_at", `${today}T23:59:59+05:30`).in("verification_status", ["card_invalid", "signal_mismatch"]),
+    supabase.from("attendance_scan_events").select("*", { count: "exact", head: true }).gte("scanned_at", `${today}T00:00:00+05:30`).lt("scanned_at", `${tomorrow}T00:00:00+05:30`),
+    supabase.from("attendance_scan_events").select("*", { count: "exact", head: true }).gte("scanned_at", `${today}T00:00:00+05:30`).lt("scanned_at", `${tomorrow}T00:00:00+05:30`).in("verification_status", ["card_invalid", "signal_mismatch"]),
     supabase
       .from("attendance_records")
       .select("*, student:students(full_name, index_number), device:attendance_devices(device_name)")
@@ -49,13 +53,20 @@ export default async function DashboardPage() {
       .maybeSingle(),
   ]);
 
-  const present = todayRecords?.filter((r) => r.status === "present").length ?? 0;
-  const late = todayRecords?.filter((r) => r.status === "late").length ?? 0;
-  const entries = todayRecords?.filter((r) => r.attendance_type === "entry").length ?? 0;
-  const exits = todayRecords?.filter((r) => r.attendance_type === "exit").length ?? 0;
-  const presentStudentIds = new Set(todayRecords?.map((r) => r.student_id) ?? []);
-  const absent = Math.max((totalStudents ?? 0) - presentStudentIds.size, 0);
-  const attendancePct = totalStudents ? Math.round((presentStudentIds.size / totalStudents) * 100) : 0;
+  const entryRecords = (todayRecords ?? []).filter((record) => record.attendance_type === "entry");
+  const attendedRecords = entryRecords.filter((record) => record.status === "present" || record.status === "late");
+  const attendedStudentIds = new Set(attendedRecords.map((record) => record.student_id));
+  const present = attendedStudentIds.size; // PRESENT includes LATE.
+  const late = new Set(entryRecords.filter((record) => record.status === "late").map((record) => record.student_id)).size;
+  const entries = entryRecords.filter((record) => !record.absence_generated).length;
+  const exits = (todayRecords ?? []).filter((record) => record.attendance_type === "exit").length;
+  const absentRecords = new Set(entryRecords.filter((record) => record.status === "absent").map((record) => record.student_id));
+  const currentSLTime = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Colombo", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date());
+  const absenceCutoffPassed = currentSLTime >= "08:35";
+  const absent = absenceCutoffPassed
+    ? Math.max((totalStudents ?? 0) - attendedStudentIds.size, 0)
+    : absentRecords.size;
+  const attendancePct = totalStudents ? Math.round((attendedStudentIds.size / totalStudents) * 100) : 0;
 
   const onlineDevices = devices?.filter((d) => computeEffectiveDeviceStatus(d.status, d.last_heartbeat_at) === "online").length ?? 0;
   const offlineDevices = (deviceCount ?? 0) - onlineDevices;
@@ -83,7 +94,7 @@ export default async function DashboardPage() {
 
       <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
         <StatCard label="Total Students" value={totalStudents ?? 0} icon={Users} tone="info" />
-        <StatCard label="Present Today" value={present} icon={UserCheck} tone="success" />
+        <StatCard label="Present (incl. Late)" value={present} icon={UserCheck} tone="success" />
         <StatCard label="Absent Today" value={hasAnyData ? absent : 0} icon={UserX} tone="danger" />
         <StatCard label="Late Today" value={late} icon={Clock} tone="warning" />
         <StatCard label="Entries" value={entries} icon={LogIn} tone="default" />

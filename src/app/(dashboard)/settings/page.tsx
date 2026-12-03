@@ -10,7 +10,7 @@ import type { SchoolSettings } from "@/types";
 const emptyForm = {
   school_name: "KN/Kilinochchi Central College",
   school_start_time: "07:30",
-  late_after_time: "07:45",
+  late_after_time: "08:30",
   school_end_time: "13:30",
   entry_exit_cutover_time: "11:00",
   duplicate_scan_window_seconds: 60,
@@ -31,7 +31,7 @@ export default function SettingsPage() {
       setForm({
         school_name: s.school_name,
         school_start_time: s.school_start_time?.slice(0, 5) ?? "07:30",
-        late_after_time: s.late_after_time?.slice(0, 5) ?? "07:45",
+        late_after_time: s.late_after_time?.slice(0, 5) ?? "08:30",
         school_end_time: s.school_end_time?.slice(0, 5) ?? "13:30",
         entry_exit_cutover_time: s.entry_exit_cutover_time?.slice(0, 5) ?? "11:00",
         duplicate_scan_window_seconds: s.duplicate_scan_window_seconds ?? 60,
@@ -52,7 +52,7 @@ export default function SettingsPage() {
       id: 1,
       school_name: form.school_name.trim(),
       school_start_time: form.school_start_time,
-      late_after_time: form.late_after_time,
+      late_after_time: "08:30",
       school_end_time: form.school_end_time,
       entry_exit_cutover_time: form.entry_exit_cutover_time,
       duplicate_scan_window_seconds: Number(form.duplicate_scan_window_seconds),
@@ -92,8 +92,8 @@ export default function SettingsPage() {
           </div>
           <div>
             <label className="label">Late after</label>
-            <input type="time" className="input" value={form.late_after_time} onChange={(e) => setForm({ ...form, late_after_time: e.target.value })} />
-            <p className="mt-1 text-xs text-slate-400">Scans after this time are marked &quot;Late&quot; instead of &quot;Present&quot;.</p>
+            <input type="time" className="input" value="08:30" readOnly aria-readonly="true" />
+            <p className="mt-1 text-xs text-slate-400">Fixed attendance rule: scans after 08:30 are marked LATE; students without an entry scan become ABSENT at 08:35.</p>
           </div>
           <div>
             <label className="label">School end time</label>

@@ -1,5 +1,8 @@
 # KNCC RFID Attendance System
 
+> **Latest upgrade guide:** See [`README_PRODUCTION_UPGRADE.md`](README_PRODUCTION_UPGRADE.md) for the fixed 08:30 / 08:35 attendance rules, all-days attendance, separate downloadable PDFs, Sectional Head scope, Super Admin MFA, student archival and safe migration order. Do not reset a populated production database.
+
+
 RFID-based student attendance management for **KN/Kilinochchi Central College**, built with Next.js 14 (App Router), TypeScript, Tailwind CSS, and Supabase (PostgreSQL, Auth, Realtime, Row Level Security).
 
 No demo/mock data is included anywhere. Every table starts empty and the UI shows clean empty states until real data is added.
@@ -14,7 +17,7 @@ No demo/mock data is included anywhere. Every table starts empty and the UI show
 - Realtime **Live Attendance** feed and device status via Supabase Realtime.
 - Attendance engine (`process_rfid_scan` SQL function) that turns a raw RFID tap into an Entry or Exit record, applies the "late after" rule, and blocks duplicate scans within a configurable window.
 - Secure API routes for ESP32 devices: heartbeat, live scan submission, offline batch sync, card registration scan, and status update — authenticated with a shared device secret, never exposed to the browser.
-- Reports (daily / monthly / grade-wise / class-wise / student summary) with a print-to-PDF action.
+- Reports (daily / monthly / grade-wise / class-wise / student summary) with direct downloadable PDF files (separate Present + Late and Absent reports).
 - Audit log, comments, and school settings (attendance rule configuration).
 
 ---
@@ -30,14 +33,17 @@ No demo/mock data is included anywhere. Every table starts empty and the UI show
 ## 3. Supabase setup
 
 1. **Create a Supabase project** at [supabase.com/dashboard](https://supabase.com/dashboard).
-2. **Run the schema.** Open the SQL Editor in your project, paste the entire contents of `supabase/schema.sql`, and run it. This creates every table, enum, index, trigger, RLS policy, and the `process_rfid_scan` attendance engine function. It intentionally inserts **no data** — every table starts empty.
-3. **Enable Realtime** (already handled by the script for `attendance_records` and `attendance_devices`, but double check under *Database → Replication* that both tables are toggled on if you re-run the script on an older project).
-4. **Copy your API keys.** Go to *Project Settings → API* and copy:
+2. **For a brand-new, empty Supabase project only:** run `supabase/schema.sql`, then apply the existing security, branding, sync, role-scoping and RFID migrations in the order listed in `README_PRODUCTION_UPGRADE.md`.
+3. **For an existing school database:** do not rerun `schema.sql` and do not reset/recreate the database. Back it up, identify which migrations have already been applied, and apply only the missing reviewed migrations in order. The latest upgrade is additive and is supplied as `supabase/migration_2026_12_03_production_hardening.sql`.
+4. **Enable Realtime** and confirm `attendance_records` and `attendance_devices` are enabled under *Database → Replication*.
+5. **Copy your API keys.** Go to *Project Settings → API* and copy:
    - Project URL → `NEXT_PUBLIC_SUPABASE_URL`
    - `anon` `public` key → `NEXT_PUBLIC_SUPABASE_ANON_KEY`
    - `service_role` key → `SUPABASE_SERVICE_ROLE_KEY` (keep this secret — server-only)
-5. **Generate a device secret.** Create a long random string (e.g. `openssl rand -hex 32`) for `DEVICE_API_SECRET`. You will flash this same value into every ESP32 device's firmware config.
-6. Optional: under *Authentication → Email Templates / URL Configuration*, set your production site URL so confirmation/reset links point to the right place.
+6. **Generate separate strong secrets** for `DEVICE_API_SECRET` and `CRON_SECRET` (for example, `openssl rand -hex 32`). Keep both server-side; flash only the device secret into the ESP32 firmware where required.
+7. Under *Authentication → URL Configuration*, set the production site URL and allowed redirect URLs. Enable TOTP MFA for Super Admin accounts.
+
+**Never use the fresh-install schema instructions against a populated production database.** Follow the backup, staging, migration and release checklist in `README_PRODUCTION_UPGRADE.md`.
 
 ---
 
@@ -46,7 +52,7 @@ No demo/mock data is included anywhere. Every table starts empty and the UI show
 ```bash
 # 1. Configure environment variables
 cp .env.example .env.local
-# then fill in the four values from step 3 above
+# then fill in the five values from step 3 above
 
 # 2. Install dependencies
 npm install
@@ -106,14 +112,14 @@ curl -X POST https://your-domain.com/api/device/scan \
 
 ### Current fast RFID firmware flow
 
-1. RC522 reads the UID + diagnostic card/read profile.
-2. ESP32 gives immediate local green feedback.
-3. The ESP32 sends UID + signal profile to `/api/device/scan`.
-4. The server saves the raw scan first, then verifies the UID and saved signal profile.
-5. The first valid scan enrols the signal profile **and still creates attendance**.
-6. Later scans must match both UID and stable signal profile before attendance processing.
-7. Every physical scan is retained in `attendance_scan_events`, including invalid, duplicate, and mismatch attempts.
-8. Logical daily Entry/Exit attendance remains protected by the existing duplicate rules.
+1. RC522 reads the UID and optional diagnostic card/read profile.
+2. ESP32 gives immediate local feedback.
+3. The ESP32 sends UID + diagnostic profile to `/api/device/scan`.
+4. The server validates the registered active UID/card and saves every raw scan.
+5. The first diagnostic profile may be stored for history; later profile differences do not reject an otherwise active registered card.
+6. RC522 signal profile is diagnostic history only, not a cryptographic identity factor or reliable per-card RSSI measurement.
+7. Every physical scan is retained in `attendance_scan_events`, including invalid and duplicate attempts.
+8. Logical daily Entry/Exit attendance remains protected by the duplicate window and one-entry/one-exit rules.
 
 The included `firmware/KNCC_RFID_SIGNAL_FAST` project keeps pending scans in RAM while Wi-Fi/server connectivity is temporarily unavailable and retries them. RAM is not persistent across a power loss.
 
@@ -147,9 +153,9 @@ supabase/
 ## 8. Notes on empty states & no seed data
 
 Every list/table page (Students, RFID Cards, Attendance, Reports, Devices, etc.) checks for zero rows and renders a dedicated "no data yet" empty state with guidance — dashboard totals show `0` rather than placeholder numbers. Nothing in this repository inserts sample students, cards, users, or attendance records; the three named devices (RFID-01/02/03) must be added manually from the **RFID Devices** page, not via the schema script.
-#   k n c c - r f i d 
- 
- 
+# kncc-rfid
+
+
 ## Quick RFID assignment
 
 The Students page now lets a Super Admin add an RFID UID while creating or editing a student. Use **Connect RFID Reader** in the student form to connect the ESP32 + RC522 over Web Serial at 115200 baud; after scanning a card, the UID is filled automatically. Manual UID entry is also supported. Close any Serial Monitor using the same COM port before connecting the reader in the browser. Web Serial requires a supported Chromium-based browser and a secure origin (HTTPS or localhost).
@@ -200,3 +206,8 @@ Students and RFID Cards pages now support working CSV Import, CSV Export, and te
 ### PDF reports
 
 Reports are now print-optimized for A4 with the school logo, report title, filter period, summary counts, and clean table layout. Use **Download / Save PDF** and choose the browser PDF destination when prompted. The Scan Activity report also exports the currently filtered rows to CSV.
+
+
+## Google Drive backups
+
+See **Encrypted Google Drive backups** in `README_PRODUCTION_UPGRADE.md` for one-time OAuth setup, `npm run backup:google-drive` and the daily GitHub Actions workflow. No database migration is needed for Drive upload.

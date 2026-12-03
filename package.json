@@ -8,7 +8,9 @@
     "build": "next build",
     "start": "next start",
     "lint": "next lint",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "backup:google-drive:authorize": "node scripts/google-drive-auth.mjs",
+    "backup:google-drive": "bash scripts/backup-google-drive.sh"
   },
   "dependencies": {
     "@supabase/ssr": "^0.5.2",

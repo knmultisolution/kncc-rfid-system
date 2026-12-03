@@ -5,23 +5,10 @@ import { createClient } from "@/lib/supabase/client";
 import { PageHeader } from "@/components/ui/page-header";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Modal } from "@/components/ui/modal";
-import { Badge } from "@/components/ui/badge";
-import { ShieldCheck, Plus, Loader2, Trash2, Check, X } from "lucide-react";
+import { ShieldCheck, Plus, Loader2, Trash2, Pencil } from "lucide-react";
+import { RolePermissionEditor } from "@/components/permissions/role-permission-editor";
 import toast from "react-hot-toast";
 import type { Profile, SchoolClass, Grade } from "@/types";
-
-const PERMISSION_MATRIX: { feature: string; superAdmin: boolean; principal: boolean; sectionalHead: boolean; teacher: boolean }[] = [
-  { feature: "View dashboard & live attendance", superAdmin: true, principal: true, sectionalHead: true, teacher: true },
-  { feature: "View all students / attendance / reports", superAdmin: true, principal: true, sectionalHead: false, teacher: false },
-  { feature: "View assigned class / grade only", superAdmin: false, principal: false, sectionalHead: true, teacher: true },
-  { feature: "Add / edit / delete students", superAdmin: true, principal: false, sectionalHead: false, teacher: false },
-  { feature: "Manage RFID cards & devices", superAdmin: true, principal: false, sectionalHead: false, teacher: false },
-  { feature: "Add comments", superAdmin: true, principal: true, sectionalHead: true, teacher: true },
-  { feature: "Edit attendance records", superAdmin: true, principal: false, sectionalHead: false, teacher: false },
-  { feature: "Download reports", superAdmin: true, principal: true, sectionalHead: true, teacher: true },
-  { feature: "Manage users & roles", superAdmin: true, principal: false, sectionalHead: false, teacher: false },
-  { feature: "View audit logs & settings", superAdmin: true, principal: false, sectionalHead: false, teacher: false },
-];
 
 export default function RolesPermissionsPage() {
   const supabase = createClient();
@@ -36,6 +23,7 @@ export default function RolesPermissionsPage() {
   const [assignModal, setAssignModal] = useState<"teacher" | "head" | null>(null);
   const [form, setForm] = useState({ profile_id: "", class_id: "", grade_id: "" });
   const [saving, setSaving] = useState(false);
+  const [editingHeadAssignment, setEditingHeadAssignment] = useState<string | null>(null);
 
   async function load() {
     setLoading(true);
@@ -60,8 +48,15 @@ export default function RolesPermissionsPage() {
   }, []);
 
   function openAssign(kind: "teacher" | "head") {
+    setEditingHeadAssignment(null);
     setAssignModal(kind);
     setForm({ profile_id: "", class_id: "", grade_id: "" });
+  }
+
+  function openReassignHead(assignment: any) {
+    setEditingHeadAssignment(assignment.id);
+    setAssignModal("head");
+    setForm({ profile_id: assignment.sectional_head_id, class_id: "", grade_id: assignment.grade_id });
   }
 
   async function handleAssign(e: React.FormEvent) {
@@ -81,18 +76,21 @@ export default function RolesPermissionsPage() {
         toast.error("Select a grade for the Sectional Head.");
         return;
       }
-      const { error } = await supabase.from("sectional_head_assignments").insert({
-        sectional_head_id: form.profile_id,
-        grade_id: form.grade_id,
-      });
+      const { error } = editingHeadAssignment
+        ? await supabase.from("sectional_head_assignments").update({ grade_id: form.grade_id }).eq("id", editingHeadAssignment)
+        : await supabase.from("sectional_head_assignments").insert({
+            sectional_head_id: form.profile_id,
+            grade_id: form.grade_id,
+          });
       setSaving(false);
       if (error) {
         toast.error(error.message);
         return;
       }
-      toast.success("Sectional Head assigned");
+      toast.success(editingHeadAssignment ? "Sectional Head grade updated" : "Sectional Head assigned to one grade");
     }
     setAssignModal(null);
+    setEditingHeadAssignment(null);
     load();
   }
 
@@ -119,34 +117,10 @@ export default function RolesPermissionsPage() {
     <div>
       <PageHeader
         title="Roles & Permissions"
-        description="Super Admin only: assign each Teacher to one class and each Sectional Head to one grade."
+        description="Configure module access for each role and assign teachers and Sectional Heads to their school scopes."
       />
 
-      <div className="card mb-6 overflow-x-auto">
-        <table className="w-full text-sm">
-          <thead className="border-b border-slate-200 bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500 dark:border-slate-800 dark:bg-slate-800/50">
-            <tr>
-              <th className="px-4 py-3">Capability</th>
-              <th className="px-4 py-3 text-center">Super Admin</th>
-              <th className="px-4 py-3 text-center">Principal</th>
-              <th className="px-4 py-3 text-center">Sectional Head</th>
-              <th className="px-4 py-3 text-center">Teacher</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-            {PERMISSION_MATRIX.map((row) => (
-              <tr key={row.feature}>
-                <td className="px-4 py-3 text-slate-700 dark:text-slate-300">{row.feature}</td>
-                {[row.superAdmin, row.principal, row.sectionalHead, row.teacher].map((v, i) => (
-                  <td key={i} className="px-4 py-3 text-center">
-                    {v ? <Check className="mx-auto h-4 w-4 text-emerald-500" /> : <X className="mx-auto h-4 w-4 text-slate-300 dark:text-slate-700" />}
-                  </td>
-                ))}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      <RolePermissionEditor />
 
       {loading ? (
         <div className="flex justify-center py-16"><Loader2 className="h-6 w-6 animate-spin text-brand-600" /></div>
@@ -197,9 +171,10 @@ export default function RolesPermissionsPage() {
                         {a.class ? `${a.class.grade?.name} - ${a.class.division?.name}` : a.grade ? `All of ${a.grade.name}` : "—"}
                       </p>
                     </div>
-                    <button onClick={() => removeHeadAssignment(a.id)} className="rounded p-1.5 text-red-500 hover:bg-red-50 dark:hover:bg-red-950">
-                      <Trash2 className="h-4 w-4" />
-                    </button>
+                    <div className="flex items-center gap-1">
+                      <button title="Change assigned grade" onClick={() => openReassignHead(a)} className="rounded p-1.5 text-brand-600 hover:bg-brand-50 dark:hover:bg-brand-950"><Pencil className="h-4 w-4" /></button>
+                      <button title="Remove grade assignment" onClick={() => removeHeadAssignment(a.id)} className="rounded p-1.5 text-red-500 hover:bg-red-50 dark:hover:bg-red-950"><Trash2 className="h-4 w-4" /></button>
+                    </div>
                   </div>
                 ))}
               </div>
@@ -208,13 +183,13 @@ export default function RolesPermissionsPage() {
         </div>
       )}
 
-      <Modal open={!!assignModal} onClose={() => setAssignModal(null)} title={assignModal === "teacher" ? "Assign Teacher to Class" : "Assign Sectional Head"}>
+      <Modal open={!!assignModal} onClose={() => { setAssignModal(null); setEditingHeadAssignment(null); }} title={assignModal === "teacher" ? "Assign Teacher to Class" : editingHeadAssignment ? "Change Sectional Head Grade" : "Assign Sectional Head"}>
         <form onSubmit={handleAssign} className="space-y-4">
           <div>
             <label className="label">{assignModal === "teacher" ? "Teacher" : "Sectional Head"}</label>
-            <select className="input" required value={form.profile_id} onChange={(e) => setForm({ ...form, profile_id: e.target.value })}>
+            <select className="input" required disabled={!!editingHeadAssignment} value={form.profile_id} onChange={(e) => setForm({ ...form, profile_id: e.target.value })}>
               <option value="">Select user</option>
-              {(assignModal === "teacher" ? availableTeachers : availableHeads).map((p) => (
+              {(assignModal === "teacher" ? availableTeachers : editingHeadAssignment ? heads : availableHeads).map((p) => (
                 <option key={p.id} value={p.id}>{p.full_name}</option>
               ))}
             </select>
